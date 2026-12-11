@@ -50,7 +50,7 @@ function cleanContent(input) {
     projects:arr(input.projects,30).map(p=>({title:text(p?.title,100),description:text(p?.description,600),tags:arr(p?.tags,12).map(x=>text(x,40)).filter(Boolean),link:safeUrl(p?.link),image:text(p?.image,300)})),
     journey:arr(input.journey,30).map(j=>({year:text(j?.year,30),title:text(j?.title,100),description:text(j?.description,600),image:text(j?.image,300)})),
     socials:arr(input.socials,20).map(s=>({label:text(s?.label,50),url:safeUrl(s?.url),image:text(s?.image,300)})),
-    profileImage:text(input.profileImage,300),aboutImage:text(input.aboutImage,300),skillImages:arr(input.skillImages,40).map(x=>text(x,300)),
+    profileImage:text(input.profileImage,300),aboutImage:text(input.aboutImage,300),contactImage:text(input.contactImage,300),skillImages:arr(input.skillImages,40).map(x=>text(x,300)),
     theme:"meadow"
   };
 }
