@@ -5,9 +5,10 @@ import"./style.css";
 const starter={name:"Deepak Kumar",role:"Sub-Inspector",intro:"A commitment to public service, responsibility and the safety of the community.",about:"This portfolio is a professional introduction. It can be updated with verified service experience, areas of work, milestones and professional contact details.",skills:[],projects:[],journey:[],socials:[],theme:"midnight"};
 function Mark(){return <span className="mark" aria-hidden="true"><i/><i/><i/><i/></span>}
 function Label({number,children}){return <div className="section-label"><span>{number}</span>{children}</div>}
+function normalizeContent(data){if(!data||data.name==="Alex Morgan")return {...starter};return {...starter,...data}}
 function App(){
  const[content,setContent]=useState(starter),[menu,setMenu]=useState(false);
- useEffect(()=>{fetch("/api/content").then(r=>r.ok?r.json():null).then(d=>{if(d)setContent({...starter,...d})}).catch(()=>{});},[]);
+ useEffect(()=>{fetch("/api/content").then(r=>r.ok?r.json():null).then(d=>{if(d)setContent(normalizeContent(d))}).catch(()=>{});},[]);
  if(location.pathname.startsWith("/admin"))return <Admin/>;
  const nameParts=content.name.trim().split(/\s+/),first=nameParts[0]||content.name,last=nameParts.slice(1).join(" ");
  const nav=[["Profile","#about"],["Focus","#focus"],["Experience","#experience"],["Contact","#contact"]];
@@ -26,7 +27,7 @@ function App(){
 function Admin(){
  const[password,setPassword]=useState(""),[logged,setLogged]=useState(false),[content,setContent]=useState(starter),[status,setStatus]=useState(""),[busy,setBusy]=useState(false);
  useEffect(()=>{fetch("/api/admin/session").then(r=>r.ok&&r.json()).then(d=>{if(d?.authenticated){setLogged(true);load()}}).catch(()=>{});},[]);
- async function load(){const r=await fetch("/api/admin/content");if(r.ok){const d=await r.json();setContent({...starter,...(d.draft||d.published||{})})}}
+ async function load(){const r=await fetch("/api/admin/content");if(r.ok){const d=await r.json();setContent(normalizeContent(d.draft||d.published))}}
  async function login(e){e.preventDefault();setBusy(true);setStatus("");try{const r=await fetch("/api/admin/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({password})});if(!r.ok)throw new Error((await r.json()).error||"Login failed");setLogged(true);setPassword("");await load()}catch(e){setStatus(e.message)}finally{setBusy(false)}}
  async function save(publish=false){setBusy(true);setStatus("");try{const r=await fetch(publish?"/api/admin/publish":"/api/admin/content",{method:publish?"POST":"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(content)});if(!r.ok)throw new Error((await r.json()).error||"Could not save");setStatus(publish?"Published. The live portfolio is updated.":"Draft saved. It is not public yet.")}catch(e){setStatus(e.message)}finally{setBusy(false)}}
  async function logout(){await fetch("/api/admin/logout",{method:"POST"});setLogged(false);location.href="/"}
