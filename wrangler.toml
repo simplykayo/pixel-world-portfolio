@@ -2,5 +2,7 @@ name = "pixel-world-portfolio"
 compatibility_date = "2026-11-23"
 pages_build_output_dir = "dist"
 
-# Add the D1 binding named DB in Cloudflare Pages → Settings → Functions.
-# Keep the database ID in the Cloudflare dashboard; do not commit secrets here.
+[[d1_databases]]
+binding = "DB"
+database_name = "pixel-world-portfolio-db"
+database_id = "f222c2fc-03fd-4cc1-bd39-61423bd1fa88"
