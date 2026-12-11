@@ -17,29 +17,19 @@ function cookie(value,maxAge=SESSION_SECONDS) { return `${COOKIE}=${value}; Path
 function getCookie(request) { return (request.headers.get("Cookie")||"").split(";").map(x=>x.trim()).find(x=>x.startsWith(COOKIE+"="))?.slice(COOKIE.length+1)||""; }
 function sameOrigin(request) { const origin=request.headers.get("Origin"); return !!origin && origin===new URL(request.url).origin; }
 async function authorized(request,env) {
-  const token=getCookie(request); if(!token||!env.SESSION_SECRET)return false;
+  const token=getCookie(request); if(!token||!env.ADMIN_PASSWORD)return false;
   const [payload,signature]=token.split("."); if(!payload||!signature)return false;
   try {
     const data=JSON.parse(atob(payload.replace(/-/g,"+").replace(/_/g,"/")));
     if(!data.exp||data.exp<Date.now()/1000)return false;
-    const expected=await hmac(payload,env.SESSION_SECRET);
+    const expected=await hmac(payload,env.ADMIN_PASSWORD);
     return equal(expected,b64ToBytes(signature));
   } catch { return false; }
 }
 async function makeSession(env) {
   const payload=bytesToB64(encoder.encode(JSON.stringify({exp:Math.floor(Date.now()/1000)+SESSION_SECONDS}))).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
-  const sig=bytesToB64(await hmac(payload,env.SESSION_SECRET)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
+  const sig=bytesToB64(await hmac(payload,env.ADMIN_PASSWORD)).replace(/=/g,"").replace(/\+/g,"-").replace(/\//g,"_");
   return payload+"."+sig;
-}
-async function verifyPassword(password,encoded) {
-  const [kind,iterationsText,saltText,hashText]=String(encoded||"").split("$");
-  const iterations=Number(iterationsText);
-  if(kind!=="pbkdf2"||!Number.isInteger(iterations)||iterations<100000||iterations>1000000||!saltText||!hashText)return false;
-  try {
-    const key=await crypto.subtle.importKey("raw",encoder.encode(password),"PBKDF2",false,["deriveBits"]);
-    const actual=new Uint8Array(await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:b64ToBytes(saltText),iterations},key,256));
-    return equal(actual,b64ToBytes(hashText));
-  } catch { return false; }
 }
 function safeUrl(value) {
   const v=String(value||"").trim();
@@ -76,9 +66,9 @@ async function bodyJson(request,max=100000) {
 }
 async function login(request,env) {
   if(!sameOrigin(request))return json({error:"Request origin rejected."},403);
-  if(!env.ADMIN_PASSWORD_HASH||!env.SESSION_SECRET||!env.DB)return json({error:"Admin setup is incomplete."},503);
+  if(!env.ADMIN_PASSWORD||!env.DB)return json({error:"Admin setup is incomplete. Add the ADMIN_PASSWORD secret and DB database binding in Cloudflare Pages."},503);
   const ip=request.headers.get("CF-Connecting-IP")||"unknown";
-  const ipHash=bytesToB64(await digest(ip+"|"+env.SESSION_SECRET));
+  const ipHash=bytesToB64(await digest(ip+"|"+env.ADMIN_PASSWORD));
   const now=Math.floor(Date.now()/1000);
   let row=await env.DB.prepare("SELECT attempts,window_started FROM login_attempts WHERE ip_hash=?").bind(ipHash).first();
   if(row&&now-row.window_started<900&&row.attempts>=8)return json({error:"Too many attempts. Try again in 15 minutes."},429);
@@ -87,7 +77,7 @@ async function login(request,env) {
     row={attempts:0,window_started:now};
   }
   let data; try { data=await bodyJson(request,4096); } catch { return json({error:"Invalid request."},400); }
-  const valid=typeof data.password==="string"&&data.password.length<=256&&await verifyPassword(data.password,env.ADMIN_PASSWORD_HASH);
+  const valid=typeof data.password==="string"&&data.password.length<=256&&equal(encoder.encode(data.password),encoder.encode(env.ADMIN_PASSWORD));
   if(!valid) {
     await env.DB.prepare("UPDATE login_attempts SET attempts=attempts+1 WHERE ip_hash=?").bind(ipHash).run();
     return json({error:"That password didn't match."},401);
