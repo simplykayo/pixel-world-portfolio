@@ -47,9 +47,10 @@ function cleanContent(input) {
     intro:text(input.intro,400),
     about:text(input.about,1600),
     skills:arr(input.skills,40).map(x=>text(x,60)).filter(Boolean),
-    projects:arr(input.projects,30).map(p=>({title:text(p?.title,100),description:text(p?.description,600),tags:arr(p?.tags,12).map(x=>text(x,40)).filter(Boolean),link:safeUrl(p?.link)})),
-    journey:arr(input.journey,30).map(j=>({year:text(j?.year,30),title:text(j?.title,100),description:text(j?.description,600)})),
-    socials:arr(input.socials,20).map(s=>({label:text(s?.label,50),url:safeUrl(s?.url)})),
+    projects:arr(input.projects,30).map(p=>({title:text(p?.title,100),description:text(p?.description,600),tags:arr(p?.tags,12).map(x=>text(x,40)).filter(Boolean),link:safeUrl(p?.link),image:text(p?.image,300)})),
+    journey:arr(input.journey,30).map(j=>({year:text(j?.year,30),title:text(j?.title,100),description:text(j?.description,600),image:text(j?.image,300)})),
+    socials:arr(input.socials,20).map(s=>({label:text(s?.label,50),url:safeUrl(s?.url),image:text(s?.image,300)})),
+    profileImage:text(input.profileImage,300),aboutImage:text(input.aboutImage,300),skillImages:arr(input.skillImages,40).map(x=>text(x,300)),
     theme:"meadow"
   };
 }
@@ -89,6 +90,14 @@ export async function onRequest({request,env}) {
   const path=new URL(request.url).pathname;
   if(!path.startsWith("/api/"))return new Response("Not found",{status:404});
   if(request.method==="OPTIONS")return new Response(null,{status:405});
+  if(path.startsWith("/api/image/")&&request.method==="GET") {
+    if(!env.IMAGES)return json({error:"Image storage is not configured."},503);
+    const key=decodeURIComponent(path.slice("/api/image/".length));
+    if(!key||key.includes("..")||key.includes("/"))return new Response("Not found",{status:404});
+    const object=await env.IMAGES.get(key);
+    if(!object)return new Response("Not found",{status:404});
+    return new Response(object.body,{headers:{"Content-Type":object.httpMetadata?.contentType||"application/octet-stream","Cache-Control":"public, max-age=31536000, immutable","ETag":object.httpEtag}});
+  }
   if(path==="/api/content"&&request.method==="GET") {
     try { const data=await readContent(env); return json(data?.published||{}); } catch { return json({error:"Content unavailable."},500); }
   }
@@ -97,6 +106,19 @@ export async function onRequest({request,env}) {
   if(path==="/api/admin/logout"&&request.method==="POST") {
     if(!sameOrigin(request))return json({error:"Request origin rejected."},403);
     return json({ok:true},200,{"Set-Cookie":cookie("",0)});
+  }
+  if(path==="/api/admin/upload"&&request.method==="POST") {
+    if(!await authorized(request,env))return json({error:"Please sign in again."},401);
+    if(!sameOrigin(request))return json({error:"Request origin rejected."},403);
+    if(!env.IMAGES)return json({error:"Image storage is not configured. Add the IMAGES R2 binding in Cloudflare Pages."},503);
+    const form=await request.formData(); const file=form.get("file");
+    if(!file||typeof file==="string")return json({error:"Choose an image first."},400);
+    if(file.size>5*1024*1024)return json({error:"Images must be 5 MB or smaller."},400);
+    const types={"image/jpeg":"jpg","image/png":"png","image/webp":"webp","image/gif":"gif"};
+    const ext=types[file.type]; if(!ext)return json({error:"Use JPG, PNG, WebP or GIF images."},400);
+    const key=crypto.randomUUID()+"."+ext;
+    await env.IMAGES.put(key,file.stream(),{httpMetadata:{contentType:file.type}});
+    return json({ok:true,url:"/api/image/"+key});
   }
   if(path.startsWith("/api/admin/")) {
     if(!await authorized(request,env))return json({error:"Please sign in again."},401);
