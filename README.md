@@ -23,12 +23,14 @@ The public portfolio works locally with starter content. The admin API requires 
 1. Connect `simplykayo/pixel-world-portfolio` to Cloudflare Pages.
 2. Use the Vite framework preset, build command `npm run build`, and output directory `dist`.
 3. Create or use your D1 database and add it under **Settings → Functions → D1 database bindings** with binding name `DB`.
-4. Under **Settings → Variables and Secrets**, add one production secret named `ADMIN_PASSWORD`. Set its value to the single password you want to use on the admin login page.
-5. Apply the schema if you have not already:
+4. Create a Cloudflare R2 bucket (for example, `pixel-world-portfolio-images`) and add it under **Settings → Functions → R2 bucket bindings** with binding name `IMAGES`.
+5. Image uploads support JPG, PNG, WebP and GIF files up to 5 MB. Images are served through the Pages Function at `/api/image/...`.
+6. Under **Settings → Variables and Secrets**, add one production secret named `ADMIN_PASSWORD`. Set its value to the single password you want to use on the admin login page.
+7. Apply the schema if you have not already:
    ```bash
    npx wrangler d1 execute YOUR_DATABASE_NAME --remote --file=database/schema.sql
    ```
-6. Trigger a fresh Pages deployment after the binding and secret are ready.
+8. Trigger a fresh Pages deployment after the binding and secret are ready.
 
 ## Editing the portfolio
 
